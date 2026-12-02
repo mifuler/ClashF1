@@ -209,6 +209,11 @@ extension ProfileExtension on Profile {
       resolvedUrl,
       redactUrl: true,
     );
+    final bytes = response.data;
+    if (bytes == null || bytes.isEmpty) {
+      throw const FormatException('Empty subscription response');
+    }
+    commonPrint.log('Subscription HTTP ${response.statusCode}: ${bytes.length} bytes');
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
     return copyWith(
@@ -217,7 +222,7 @@ extension ProfileExtension on Profile {
         id.toString(),
       ]),
       subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-    ).saveFile(response.data ?? Uint8List.fromList([]));
+    ).saveFile(bytes);
   }
 
   Future<Profile> saveFile(Uint8List bytes) async {
@@ -271,6 +276,12 @@ Uint8List filterProfileNodes(Uint8List bytes) {
   final config = _mutableYaml(parser.loadYaml(utf8.decode(bytes)));
   if (config is! Map) throw const FormatException('Invalid configuration');
   final nodes = config['proxies'];
+  final providers = config['proxy-providers'];
+  final providerCount = providers is Map ? providers.length : 0;
+  final groupsBefore = config['proxy-groups'];
+  final groupCount = groupsBefore is List ? groupsBefore.length : 0;
+  final originalCount = nodes is List ? nodes.length : 0;
+  commonPrint.log('Profile received: $originalCount inline nodes, $groupCount groups, $providerCount providers');
   if (nodes is! List) return bytes;
   final removed = <String>{};
   nodes.removeWhere((node) {
@@ -280,6 +291,7 @@ Uint8List filterProfileNodes(Uint8List bytes) {
     removed.add(name);
     return true;
   });
+  commonPrint.log('Profile filter: ${removed.length} unique names removed, ${nodes.length} inline nodes retained');
   if (removed.isEmpty) return bytes;
   final groups = config['proxy-groups'];
   if (groups is List) {

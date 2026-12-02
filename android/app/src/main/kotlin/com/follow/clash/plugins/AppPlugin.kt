@@ -411,7 +411,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
         scope = CoroutineScope(Dispatchers.Default)
         channel =
-            MethodChannel(flutterPluginBinding.binaryMessenger, "${Components.PACKAGE_NAME}/app")
+            MethodChannel(flutterPluginBinding.binaryMessenger, "${Components.CHANNEL_NAMESPACE}/app")
         channel.setMethodCallHandler(this)
     }
 

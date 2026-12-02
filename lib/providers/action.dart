@@ -357,7 +357,6 @@ class SetupAction extends _$SetupAction {
       () async {
         final configFilePath = await appPath.configFilePath;
         await File(configFilePath).safeWriteAsString(yamlString);
-        globalState.lastConfigMd5 = yamlMd5;
         final message = await coreController.setupConfig(
           setupState: setupState,
           params: _setupParams,
@@ -366,6 +365,7 @@ class SetupAction extends _$SetupAction {
         if (message.isNotEmpty && !message.endsWith('is empty')) {
           throw message;
         }
+        globalState.lastConfigMd5 = yamlMd5;
         ref.read(checkIpNumProvider.notifier).add();
         await onUpdated?.call();
       },
@@ -630,6 +630,7 @@ class ProxiesAction extends _$ProxiesAction {
     } catch (e) {
       commonPrint.log('updateGroups error: $e');
       ref.read(groupsProvider.notifier).value = [];
+      globalState.showNotifier('Proxy list load failed: $e');
     }
   }
 

@@ -147,7 +147,7 @@ abstract class CoreHandlerInterface with CoreInterface {
           method: ActionMethod.validateConfig,
           data: path,
         ) ??
-        '';
+        'Core unavailable: validation received no response';
   }
 
   @override
@@ -162,7 +162,7 @@ abstract class CoreHandlerInterface with CoreInterface {
   @override
   Future<Result> getConfig(String path) async {
     final res = await _invoke(method: ActionMethod.getConfig, data: path);
-    return res ?? Result.success({});
+    return res ?? Result.error('Core unavailable: configuration received no response');
   }
 
   @override
@@ -171,7 +171,7 @@ abstract class CoreHandlerInterface with CoreInterface {
           method: ActionMethod.setupConfig,
           data: json.encode(setupParams),
         ) ??
-        '';
+        'Core unavailable: setup received no response';
   }
 
   @override
@@ -184,9 +184,10 @@ abstract class CoreHandlerInterface with CoreInterface {
     final data = await _invoke<Map<String, dynamic>>(
       method: ActionMethod.getProxies,
     );
-    return data != null
-        ? ProxiesData.fromJson(data)
-        : const ProxiesData(proxies: {}, all: []);
+    if (data == null) {
+      throw StateError('Core unavailable: proxy list received no response');
+    }
+    return ProxiesData.fromJson(data);
   }
 
   @override
