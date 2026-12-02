@@ -32,7 +32,7 @@ class Logs extends _$Logs with AutoDisposeNotifierMixin {
     if (!ref.mounted) {
       return;
     }
-    this.value = state.copyWith()..add(value.copyWith(chains: value.chains.where((n) => !isClashF1BlockedNode(n)).toList()));
+    this.value = state.copyWith()..add(value);
   }
 
   Future<bool> exportLogs() async {
@@ -54,7 +54,7 @@ class Requests extends _$Requests with AutoDisposeNotifierMixin {
   }
 
   void addRequest(TrackerInfo value) {
-    this.value = state.copyWith()..add(value);
+    this.value = state.copyWith()..add(value.copyWith(chains: value.chains.where((n) => !isClashF1BlockedNode(n)).toList()));
   }
 }
 
