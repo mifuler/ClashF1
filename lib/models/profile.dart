@@ -248,6 +248,11 @@ extension ProfileExtension on Profile {
 
 // Only filter display names, never the server address.
 bool isClashF1BlockedNode(String name) {
+  name = String.fromCharCodes(name.runes.map((c) =>
+      c >= 0xFF01 && c <= 0xFF5E ? c - 0xFEE0 : c))
+      .replaceAll(RegExp(r'[\u200B-\u200F\u2060\uFEFF]'), '')
+      .replaceAll('。', '.')
+      .replaceAll('｡', '.');
   if (name.contains('官网')) return true;
   if (RegExp(r'\.[a-z]{2,}(?![a-z0-9-])', caseSensitive: false).hasMatch(name)) {
     return true;

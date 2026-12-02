@@ -36,9 +36,15 @@ class _CustomProxyGroupsViewState extends ConsumerState<CustomProxyGroupsView> {
   }
 
   void _handleReorder(int oldIndex, int newIndex) {
-    ref
-        .read(proxyGroupsProvider(widget.profileId).notifier)
-        .order(oldIndex, newIndex);
+    final notifier = ref.read(proxyGroupsProvider(widget.profileId).notifier);
+    final all = notifier.value;
+    final visible = <int>[
+      for (var i = 0; i < all.length; i++)
+        if (!isClashF1BlockedNode(all[i].name)) i,
+    ];
+    if (oldIndex >= visible.length) return;
+    final target = newIndex >= visible.length ? all.length : visible[newIndex];
+    notifier.order(visible[oldIndex], target);
   }
 
   void _handleEditProxyGroup(

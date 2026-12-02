@@ -142,7 +142,7 @@ class _EditProxiesViewState extends ConsumerState<EditProxiesView>
       newIndex -= 1;
     }
     ref.read(proxyGroupProvider.notifier).update((state) {
-      final nextItems = List<String>.from(state.proxies ?? []);
+      final nextItems = (state.proxies ?? <String>[]).where((n) => !isClashF1BlockedNode(n)).toList();
       final item = nextItems.removeAt(oldIndex);
       nextItems.insert(newIndex, item);
       return state.copyWith(proxies: nextItems);
@@ -170,7 +170,7 @@ class _EditProxiesViewState extends ConsumerState<EditProxiesView>
     );
     final dismissItems = ref.watch(itemsProvider(key));
     final includeAllProxies = vm2.a;
-    final proxyNames = vm2.b;
+    final proxyNames = vm2.b.where((n) => !isClashF1BlockedNode(n)).toList();
     final proxyTypeMap =
         ref.watch(
           clashConfigProvider(

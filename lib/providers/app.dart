@@ -32,7 +32,7 @@ class Logs extends _$Logs with AutoDisposeNotifierMixin {
     if (!ref.mounted) {
       return;
     }
-    this.value = state.copyWith()..add(value);
+    this.value = state.copyWith()..add(value.copyWith(chains: value.chains.where((n) => !isClashF1BlockedNode(n)).toList()));
   }
 
   Future<bool> exportLogs() async {
@@ -66,7 +66,7 @@ class Providers extends _$Providers with AutoDisposeNotifierMixin {
   }
 
   void setProvider(ExternalProvider? provider) {
-    if (provider == null) return;
+    if (provider == null || (provider.type == 'Proxy' && isClashF1BlockedNode(provider.name))) return;
     final index = value.indexWhere((item) => item.name == provider.name);
     if (index == -1) return;
     final newState = List<ExternalProvider>.from(value)..[index] = provider;
@@ -74,7 +74,8 @@ class Providers extends _$Providers with AutoDisposeNotifierMixin {
   }
 
   Future<void> syncProviders() async {
-    value = await coreController.getExternalProviders();
+    value = (await coreController.getExternalProviders()).where((p) =>
+        p.type != 'Proxy' || !isClashF1BlockedNode(p.name)).toList();
   }
 }
 

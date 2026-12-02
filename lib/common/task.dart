@@ -44,16 +44,48 @@ Future<String> _encodeMD5<T>(String content) async {
   return content.toMd5();
 }
 
+// Apply the same policy to runtime data, including downloaded providers.
+ProxiesData filterVisibleProxies(ProxiesData data) {
+  final allowed = <String, dynamic>{};
+  for (final entry in data.proxies.entries) {
+    final value = entry.value;
+    if (isClashF1BlockedNode(entry.key) || value is! Map) continue;
+    final proxy = Map<String, dynamic>.from(value);
+    if (proxy['name'] is String &&
+        isClashF1BlockedNode(proxy['name'] as String)) continue;
+    allowed[entry.key] = proxy;
+  }
+  for (final value in allowed.values) {
+    final proxy = value as Map<String, dynamic>;
+    if (proxy['all'] is List) {
+      proxy['all'] = (proxy['all'] as List)
+          .where((name) => name is String && allowed.containsKey(name))
+          .toList();
+    }
+    if (proxy['now'] is String &&
+        isClashF1BlockedNode(proxy['now'] as String)) {
+      proxy['now'] = '';
+    }
+  }
+  return data.copyWith(
+    proxies: allowed,
+    all: data.all.where(allowed.containsKey).toList(),
+  );
+}
+
 Future<List<Group>> toGroupsTask(ComputeGroupsState data) async {
   return compute<ComputeGroupsState, List<Group>>(_toGroupsTask, data);
 }
 
 Future<List<Group>> _toGroupsTask(ComputeGroupsState state) async {
-  final proxiesData = state.proxiesData;
+  final proxiesData = filterVisibleProxies(state.proxiesData);
   final all = proxiesData.all;
   final sortType = state.sortType;
   final delayMap = state.delayMap;
-  final selectedMap = state.selectedMap;
+  final selectedMap = Map<String, String>.fromEntries(
+    state.selectedMap.entries.where((e) =>
+        !isClashF1BlockedNode(e.key) && !isClashF1BlockedNode(e.value)),
+  );
   final defaultTestUrl = state.defaultTestUrl;
   final proxies = proxiesData.proxies;
   if (proxies.isEmpty) return [];

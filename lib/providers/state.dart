@@ -426,7 +426,8 @@ Map<String, String> selectedMap(Ref ref) {
   final selectedMap = ref.watch(
     currentProfileProvider.select((state) => state?.selectedMap ?? {}),
   );
-  return selectedMap;
+  return Map<String, String>.fromEntries(selectedMap.entries.where((e) =>
+      !isClashF1BlockedNode(e.key) && !isClashF1BlockedNode(e.value)));
 }
 
 @riverpod
@@ -670,7 +671,12 @@ OverwriteType overwriteType(Ref ref, int? profileId) {
 @riverpod
 Future<ClashConfig> clashConfig(Ref ref, int profileId) async {
   final configMap = await coreController.getConfig(profileId);
-  final clashConfig = ClashConfig.fromJson(configMap);
+  final raw = ClashConfig.fromJson(configMap);
+  final clashConfig = raw.copyWith(
+    proxies: raw.proxies.where((p) => !isClashF1BlockedNode(p.name)).toList(),
+    proxyGroups: raw.proxyGroups.where((g) => !isClashF1BlockedNode(g.name)).toList(),
+    proxyProviders: raw.proxyProviders.where((n) => !isClashF1BlockedNode(n)).toList(),
+  );
   final Map<String, String> proxyTypeMap = {};
   for (final proxy in clashConfig.proxies) {
     proxyTypeMap[proxy.name] = proxy.type;
@@ -712,8 +718,8 @@ CustomOverwriteDate customOverwriteDate(Ref ref, int profileId) {
   return CustomOverwriteDate(
     proxyProviders: proxyProviders,
     proxies: proxies,
-    proxyGroups: proxyGroups,
-    ruleTargets: ruleTargets,
+    proxyGroups: proxyGroups.where((g) => !isClashF1BlockedNode(g.name)).toList(),
+    ruleTargets: ruleTargets.where((n) => !isClashF1BlockedNode(n)).toSet(),
     subRules: subRules,
   );
 }

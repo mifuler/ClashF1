@@ -138,7 +138,10 @@ class CoreController {
     final res = await _interface.getConnections();
     final connectionsData = json.decode(res) as Map;
     final connectionsRaw = connectionsData['connections'] as List? ?? [];
-    return connectionsRaw.map((e) => TrackerInfo.fromJson(e)).toList();
+    return connectionsRaw.map((e) {
+      final info = TrackerInfo.fromJson(e);
+      return info.copyWith(chains: info.chains.where((n) => !isClashF1BlockedNode(n)).toList());
+    }).toList();
   }
 
   Future<void> closeConnection(String id) async {
