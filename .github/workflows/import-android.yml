@@ -1,0 +1,35 @@
+name: Import FlClash Android 0.8.93
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-android.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import fixed upstream source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream=45015f856b44cb52cca755c04c885d73c45ae6b9
+          git fetch --no-tags --depth=1 https://github.com/concord-net/FlClash.git refs/tags/v0.8.93
+          test "$(git rev-parse FETCH_HEAD)" = "$upstream"
+          git read-tree --reset -u "$upstream"
+          git rm -r --ignore-unmatch .github windows linux macos .claude .run release_telegram.py services
+          git restore --source=HEAD --staged --worktree .github/workflows/import-android.yml
+          # Preserve exact submodule pins and use public HTTPS for cloning.
+          sed -i 's|git@github.com:|https://github.com/|g' .gitmodules
+          git add .gitmodules
+          for p in android lib core plugins arb assets LICENSE pubspec.yaml pubspec.lock setup.dart; do
+            git ls-files -- "$p" | grep -q .
+          done
+          git ls-files --stage | awk '$1 == "160000" {print}'
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Import FlClash v0.8.93 Android source and shared dependencies"
+          git push origin HEAD:main
