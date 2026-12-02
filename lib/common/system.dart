@@ -126,15 +126,12 @@ class System {
 
   Future<void> back() async {
     await app?.moveTaskToBack();
-    await window?.hide();
   }
 
   Future<void> exit() async {
     if (system.isAndroid) {
       await SystemNavigator.pop();
     }
-    await window?.close();
-    window?.forceExit();
   }
 }
 
