@@ -6,12 +6,10 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/profiles/overwrite/overwrite.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'add.dart';
 import 'edit.dart';
-import 'preview.dart';
 
 class ProfilesView extends StatefulWidget {
   const ProfilesView({super.key});
@@ -198,10 +196,6 @@ class ProfileItem extends StatelessWidget {
         .deleteProfile(profile.id);
   }
 
-  Future<void> _handlePreview(BuildContext context) async {
-    BaseNavigator.push<String>(context, PreviewProfileView(profile: profile));
-  }
-
   Future updateProfile() async {
     if (profile.type == ProfileType.file) return;
     await globalState.loadingRun(() async {
@@ -246,29 +240,6 @@ class ProfileItem extends StatelessWidget {
     ];
   }
 
-  Future<void> _handleCopyLink(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: profile.url));
-    if (context.mounted) {
-      context.showNotifier(context.appLocalizations.copySuccess);
-    }
-  }
-
-  Future<void> _handleExportFile(BuildContext context) async {
-    final appLocalizations = context.appLocalizations;
-    final res = await globalState.safeRun<bool>(() async {
-      final mFile = await profile.file;
-      final value = await picker.saveFile(
-        profile.realLabel,
-        mFile.readAsBytesSync(),
-      );
-      if (value == null) return false;
-      return true;
-    }, title: appLocalizations.tip);
-    if (res == true && context.mounted) {
-      context.showNotifier(appLocalizations.exportSuccess);
-    }
-  }
-
   void _handlePushGenProfilePage(BuildContext context, int id) {
     BaseNavigator.push(context, OverwriteView(profileId: id));
   }
@@ -311,13 +282,6 @@ class ProfileItem extends StatelessWidget {
                                 _handleShowEditExtendPage(context);
                               },
                             ),
-                            PopupMenuItemData(
-                              icon: Icons.visibility_outlined,
-                              label: appLocalizations.preview,
-                              onPressed: () {
-                                _handlePreview(context);
-                              },
-                            ),
                             if (profile.type == ProfileType.url) ...[
                               PopupMenuItemData(
                                 icon: Icons.sync_alt_sharp,
@@ -354,22 +318,6 @@ class ProfileItem extends StatelessWidget {
                                 //     );
                                 //   },
                                 // ),
-                                if (profile.type == ProfileType.url) ...[
-                                  PopupMenuItemData(
-                                    icon: Icons.copy,
-                                    label: appLocalizations.copyLink,
-                                    onPressed: () {
-                                      _handleCopyLink(context);
-                                    },
-                                  ),
-                                ],
-                                PopupMenuItemData(
-                                  icon: Icons.file_copy_outlined,
-                                  label: appLocalizations.exportFile,
-                                  onPressed: () {
-                                    _handleExportFile(context);
-                                  },
-                                ),
                               ],
                             ),
                             PopupMenuItemData(

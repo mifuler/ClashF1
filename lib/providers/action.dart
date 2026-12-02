@@ -64,50 +64,6 @@ class CommonAction extends _$CommonAction {
         .getTotalTraffic(onlyStatisticsProxy);
   }
 
-  Future<void> autoCheckUpdate() async {
-    if (!ref.read(appSettingProvider).autoCheckUpdate) return;
-    final res = await request.checkForUpdate();
-    checkUpdateResultHandle(data: res);
-  }
-
-  Future<void> checkUpdateResultHandle({
-    Map<String, dynamic>? data,
-    bool isUser = false,
-  }) async {
-    if (data != null) {
-      final tagName = data['tag_name'];
-      final body = data['body'];
-      final submits = utils.parseReleaseBody(body);
-      final context = globalState.navigatorKey.currentContext!;
-      final textTheme = context.textTheme;
-      final res = await globalState.showMessage(
-        title: currentAppLocalizations.discoverNewVersion,
-        message: TextSpan(
-          text: '$tagName \n',
-          style: textTheme.headlineSmall,
-          children: [
-            TextSpan(text: '\n', style: textTheme.bodyMedium),
-            for (final submit in submits)
-              TextSpan(text: '- $submit \n', style: textTheme.bodyMedium),
-          ],
-        ),
-        confirmText: currentAppLocalizations.goDownload,
-        cancelText: isUser ? null : currentAppLocalizations.noLongerRemind,
-      );
-      if (res == true) {
-        launchUrl(Uri.parse('https://github.com/$repository/releases/latest'));
-      } else if (!isUser && res == false) {
-        ref
-            .read(appSettingProvider.notifier)
-            .update((state) => state.copyWith(autoCheckUpdate: false));
-      }
-    } else if (isUser) {
-      globalState.showMessage(
-        title: currentAppLocalizations.checkUpdate,
-        message: TextSpan(text: currentAppLocalizations.checkUpdateError),
-      );
-    }
-  }
 }
 
 @Riverpod(keepAlive: true)
@@ -908,6 +864,21 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
+  Future<String> _nextProfileLabel() async {
+    final prefs = await preferences.sharedPreferencesCompleter.future;
+    if (prefs == null) throw StateError('Preferences unavailable');
+    var last = prefs.getInt('clashF1LastProfileNumber') ?? 0;
+    for (final profile in ref.read(profilesProvider)) {
+      final n = int.tryParse(profile.label) ?? 0;
+      if (n > last) last = n;
+    }
+    final next = last + 1;
+    if (!await prefs.setInt('clashF1LastProfileNumber', next)) {
+      throw StateError('Cannot save profile number');
+    }
+    return next.toString();
+  }
+
   Future<void> addProfileFormFile() async {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     final bytes = platformFile?.bytes;
@@ -917,12 +888,12 @@ class ProfilesAction extends _$ProfilesAction {
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
       () async {
-        return Profile.normal(label: platformFile?.name).saveFile(bytes);
+        return Profile.normal().saveFile(bytes);
       },
       title: currentAppLocalizations.addProfile,
     );
     if (profile != null) {
-      putProfile(profile);
+      putProfile(profile.copyWith(label: await _nextProfileLabel()));
     }
   }
 
@@ -939,7 +910,7 @@ class ProfilesAction extends _$ProfilesAction {
       title: currentAppLocalizations.addProfile,
     );
     if (profile != null) {
-      putProfile(profile);
+      putProfile(profile.copyWith(label: await _nextProfileLabel()));
     }
   }
 
@@ -948,12 +919,6 @@ class ProfilesAction extends _$ProfilesAction {
     if (profile.id == ref.read(currentProfileIdProvider)) {
       ref.read(setupActionProvider.notifier).applyProfileDebounce();
     }
-  }
-
-  Future<void> addProfileFormQrCode() async {
-    final url = await globalState.safeRun(picker.pickerConfigQRCode);
-    if (url == null) return;
-    addProfileFormURL(url);
   }
 
   void reorder(List<Profile> profiles) {

@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:yaml/yaml.dart' as parser;
 import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
@@ -213,7 +215,7 @@ extension ProfileExtension on Profile {
   Future<Profile> saveFile(Uint8List bytes) async {
     final path = await appPath.tempFilePath;
     final tempFile = File(path);
-    await tempFile.safeWriteAsBytes(bytes);
+    await tempFile.safeWriteAsBytes(filterProfileNodes(bytes));
     final message = await coreController.validateConfig(path);
     if (message.isNotEmpty) {
       throw message;
@@ -225,12 +227,58 @@ extension ProfileExtension on Profile {
   }
 
   Future<Profile> saveFileWithPath(String path) async {
-    final message = await coreController.validateConfig(path);
-    if (message.isNotEmpty) {
-      throw message;
-    }
-    final mFile = await file;
-    await File(path).copy(mFile.path);
-    return copyWith(lastUpdateDate: DateTime.now());
+    return saveFile(await File(path).readAsBytes());
   }
+}
+
+
+// Only filter display names, never the server address.
+bool isClashF1BlockedNode(String name) {
+  if (name.contains('官网')) return true;
+  if (RegExp(r'\.[a-z]{2,}(?![a-z0-9-])', caseSensitive: false).hasMatch(name)) {
+    return true;
+  }
+  for (final m in RegExp(r'(?<![0-9])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])').allMatches(name)) {
+    if (InternetAddress.tryParse(m.group(0)!) != null) return true;
+  }
+  for (final m in RegExp(r'[0-9a-fA-F:]{2,}').allMatches(name)) {
+    final candidate = m.group(0)!;
+    if (candidate.contains(':') && InternetAddress.tryParse(candidate) != null) return true;
+  }
+  return false;
+}
+
+Object? _mutableYaml(Object? value) {
+  if (value is Map) {
+    return <Object?, Object?>{
+      for (final entry in value.entries) entry.key: _mutableYaml(entry.value),
+    };
+  }
+  if (value is List) return value.map(_mutableYaml).toList();
+  return value;
+}
+
+Uint8List filterProfileNodes(Uint8List bytes) {
+  final config = _mutableYaml(parser.loadYaml(utf8.decode(bytes)));
+  if (config is! Map) throw const FormatException('Invalid configuration');
+  final nodes = config['proxies'];
+  if (nodes is! List) return bytes;
+  final removed = <String>{};
+  nodes.removeWhere((node) {
+    if (node is! Map || node['name'] is! String) return false;
+    final name = node['name'] as String;
+    if (!isClashF1BlockedNode(name)) return false;
+    removed.add(name);
+    return true;
+  });
+  if (removed.isEmpty) return bytes;
+  final groups = config['proxy-groups'];
+  if (groups is List) {
+    for (final group in groups) {
+      if (group is Map && group['proxies'] is List) {
+        (group['proxies'] as List).removeWhere(removed.contains);
+      }
+    }
+  }
+  return Uint8List.fromList(utf8.encode(yaml.encode(config)));
 }

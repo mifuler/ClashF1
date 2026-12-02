@@ -1,5 +1,4 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/pages/scan.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -20,21 +19,6 @@ class AddProfileView extends StatelessWidget {
     globalState.container
         .read(profilesActionProvider.notifier)
         .addProfileFormURL(url);
-  }
-
-  Future<void> _toScan() async {
-    if (system.isDesktop) {
-      globalState.container
-          .read(profilesActionProvider.notifier)
-          .addProfileFormQrCode();
-      return;
-    }
-    final url = await BaseNavigator.push(context, const ScanPage());
-    if (url != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _handleAddProfileFormURL(url);
-      });
-    }
   }
 
   Future<void> _toAdd() async {
@@ -66,12 +50,6 @@ class AddProfileView extends StatelessWidget {
     final appLocalizations = context.appLocalizations;
     return ListView(
       children: [
-        ListItem(
-          leading: const Icon(Icons.qr_code_sharp),
-          title: Text(appLocalizations.qrcode),
-          subtitle: Text(appLocalizations.qrcodeDesc),
-          onTap: _toScan,
-        ),
         ListItem(
           leading: const Icon(Icons.upload_file_sharp),
           title: Text(appLocalizations.file),
