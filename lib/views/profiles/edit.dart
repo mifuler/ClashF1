@@ -39,7 +39,7 @@ class _EditProfileViewState extends State<EditProfileView> {
 
   Future<void> _handleConfirm() async {
     if (!_formKey.currentState!.validate()) return;
-    var profile = widget.profile.copyWith(
+    final profile = widget.profile.copyWith(
       url: _urlController.text,
       autoUpdate: _autoUpdate,
       autoUpdateDuration: Duration(
@@ -90,6 +90,7 @@ class _EditProfileViewState extends State<EditProfileView> {
             textInputAction: TextInputAction.next,
             keyboardType: TextInputType.url,
             controller: _urlController,
+            enableInteractiveSelection: false,
             maxLines: 5,
             minLines: 1,
             decoration: InputDecoration(

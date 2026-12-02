@@ -275,6 +275,7 @@ class ProfileItem extends StatelessWidget {
                         key: const ValueKey('menu'),
                         popup: CommonPopupMenu(
                           items: [
+                            if (profile.type == ProfileType.url)
                             PopupMenuItemData(
                               icon: Icons.edit_outlined,
                               label: appLocalizations.edit,
@@ -305,19 +306,6 @@ class ProfileItem extends StatelessWidget {
                                     );
                                   },
                                 ),
-                                // PopupMenuItemData(
-                                //   icon: Icons.extension_outlined,
-                                //   label: appLocalizations.override + "1",
-                                //   onPressed: () {
-                                //     final overrideProfileView = OverrideProfileView(
-                                //       profileId: profile.id,
-                                //     );
-                                //     BaseNavigator.push(
-                                //       context,
-                                //       overrideProfileView,
-                                //     );
-                                //   },
-                                // ),
                               ],
                             ),
                             PopupMenuItemData(
