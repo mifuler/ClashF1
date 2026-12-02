@@ -75,7 +75,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "$@" 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1'
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager=$(find "$sdk_root/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)
+          fi
+          test -x "$sdkmanager"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "$(dirname "$sdkmanager")" >> "$GITHUB_PATH"
+          "$sdkmanager" --sdk_root="$sdk_root" 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1'
           keytool -genkeypair -noprompt -storetype JKS -keystore android/app/keystore.jks \
             -alias temporary -storepass test-build-123 -keypass test-build-123 \
             -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=ClashF1 Temporary Test'
