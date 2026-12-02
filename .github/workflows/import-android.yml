@@ -1,35 +1,107 @@
-name: Import FlClash Android 0.8.93
+name: Import and test Android 0.8.93
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths: ['.github/workflows/import-android.yml']
 permissions:
-  contents: write
+  contents: read
 jobs:
   import:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.import.outputs.source_sha }}
     steps:
       - uses: actions/checkout@v4
       - name: Import fixed upstream source tree
+        id: import
         shell: bash
         run: |
           set -euo pipefail
-          upstream=45015f856b44cb52cca755c04c885d73c45ae6b9
-          git fetch --no-tags --depth=1 https://github.com/concord-net/FlClash.git refs/tags/v0.8.93
-          test "$(git rev-parse FETCH_HEAD)" = "$upstream"
-          git read-tree --reset -u "$upstream"
-          git rm -r --ignore-unmatch .github windows linux macos .claude .run release_telegram.py services
-          git restore --source=HEAD --staged --worktree .github/workflows/import-android.yml
-          # Preserve exact submodule pins and use public HTTPS for cloning.
-          sed -i 's|git@github.com:|https://github.com/|g' .gitmodules
-          git add .gitmodules
-          for p in android lib core plugins arb assets LICENSE pubspec.yaml pubspec.lock setup.dart; do
-            git ls-files -- "$p" | grep -q .
+          if [ ! -f pubspec.yaml ]; then
+            upstream=45015f856b44cb52cca755c04c885d73c45ae6b9
+            git fetch --no-tags --depth=1 https://github.com/concord-net/FlClash.git refs/tags/v0.8.93
+            test "$(git rev-parse FETCH_HEAD)" = "$upstream"
+            git read-tree --reset -u "$upstream"
+            git rm -rf --ignore-unmatch .github windows linux macos .claude .run release_telegram.py services
+            git restore --source=HEAD --staged --worktree .github/workflows/import-android.yml
+            sed -i 's|git@github.com:|https://github.com/|g' .gitmodules
+            git add .gitmodules
+            for p in android lib core plugins arb assets LICENSE pubspec.yaml pubspec.lock setup.dart; do
+              test -n "$(git ls-files -- "$p")"
+            done
+            git ls-files --stage | awk '$1 == "160000" {print}'
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Import FlClash v0.8.93 Android source and shared dependencies"
+            git push origin HEAD:main
+          fi
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: import
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.import.outputs.source_sha }}
+          persist-credentials: false
+      - name: Fetch pinned submodules
+        run: |
+          git config --global url."https://github.com/".insteadOf git@github.com:
+          git submodule update --init --recursive --jobs 4
+          git submodule status --recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.0'
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+          cache: true
+      - uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28c
+          add-to-path: true
+          link-to-sdk: true
+      - name: Install Android SDK and prepare temporary signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "$@" 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1'
+          keytool -genkeypair -noprompt -storetype JKS -keystore android/app/keystore.jks \
+            -alias temporary -storepass test-build-123 -keypass test-build-123 \
+            -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=ClashF1 Temporary Test'
+          printf '\nkeyAlias=temporary\nstorePassword=test-build-123\nkeyPassword=test-build-123\n' >> android/local.properties
+          # No upstream Firebase project credentials. Disable its build plugins for this test only.
+          sed -i '/id("com.google.gms.google-services")/d; /id("com.google.firebase.crashlytics")/d' android/app/build.gradle.kts
+          rustup show
+          flutter --version
+          flutter pub get
+      - name: Build Android arm64 APK
+        run: dart setup.dart android --env stable --arch arm64 -v
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-apk
+          find dist -type f -name '*.apk' -exec cp {} test-apk/ \;
+          shopt -s nullglob
+          apks=(test-apk/*.apk)
+          test "${#apks[@]}" -gt 0
+          for apk in "${apks[@]}"; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
           done
-          git ls-files --stage | awk '$1 == "160000" {print}'
-          git diff --cached --stat
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Import FlClash v0.8.93 Android source and shared dependencies"
-          git push origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClashF1-0.8.93-arm64-test
+          path: test-apk/*.apk
+          retention-days: 3
+          if-no-files-found: error
