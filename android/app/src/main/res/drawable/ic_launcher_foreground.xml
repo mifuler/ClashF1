@@ -3,6 +3,7 @@
         android:height="108dp"
         android:viewportWidth="240"
         android:viewportHeight="240">
+    <group android:pivotX="120" android:pivotY="120" android:rotation="180">
     <group android:scaleX="0.924"
            android:scaleY="0.924"
            android:translateX="9.12"
@@ -21,5 +22,6 @@
                     android:pathData="M108.65,172.74L108.65,172.74A18,18 116.03,0 1,133.24 179.33L133.24,179.33A18,18 116.03,0 1,126.65 203.92L126.65,203.92A18,18 116.03,0 1,102.06 197.33L102.06,197.33A18,18 116.03,0 1,108.65 172.74z"
                     android:fillColor="#5CA8E9"/>
         </group>
+    </group>
     </group>
 </vector>
