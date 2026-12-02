@@ -132,3 +132,5 @@ jobs:
           path: test-apk/*.apk
           retention-days: 3
           if-no-files-found: error
+
+# Rebuild after Android channel namespace correction.
