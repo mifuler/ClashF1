@@ -1,52 +1,43 @@
-name: Import and test Android 0.8.93
+name: ClashF1 Android
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/import-android.yml']
+    paths: ['.github/workflows/import-android.yml', 'tools/**', 'lib/**', 'android/**', 'pubspec.yaml', 'test/clashf1_profile_filter_test.dart']
 permissions:
   contents: read
 jobs:
-  import:
+  prepare:
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-    runs-on: ubuntu-latest
     outputs:
-      source_sha: ${{ steps.import.outputs.source_sha }}
+      source_sha: ${{ steps.brand.outputs.source_sha }}
     steps:
       - uses: actions/checkout@v4
-      - name: Import fixed upstream source tree
-        id: import
+      - name: Finish branding and remove unused desktop plugin sources
+        id: brand
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -f pubspec.yaml ]; then
-            upstream=45015f856b44cb52cca755c04c885d73c45ae6b9
-            git fetch --no-tags --depth=1 https://github.com/concord-net/FlClash.git refs/tags/v0.8.93
-            test "$(git rev-parse FETCH_HEAD)" = "$upstream"
-            git read-tree --reset -u "$upstream"
-            git rm -rf --ignore-unmatch .github windows linux macos .claude .run release_telegram.py services
-            git restore --source=HEAD --staged --worktree .github/workflows/import-android.yml
-            sed -i 's|git@github.com:|https://github.com/|g' .gitmodules
-            git add .gitmodules
-            for p in android lib core plugins arb assets LICENSE pubspec.yaml pubspec.lock setup.dart; do
-              test -n "$(git ls-files -- "$p")"
-            done
-            git ls-files --stage | awk '$1 == "160000" {print}'
+          python -m pip install pillow
+          python tools/finalize_clashf1.py
+          git add -A
+          if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m "Import FlClash v0.8.93 Android source and shared dependencies"
+            git commit -m "Finalize ClashF1 icon assets and product strings"
             git push origin HEAD:main
           fi
           echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   build:
-    needs: import
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.import.outputs.source_sha }}
+          ref: ${{ needs.prepare.outputs.source_sha }}
           persist-credentials: false
       - name: Fetch pinned submodules
         run: |
@@ -71,7 +62,7 @@ jobs:
           ndk-version: r28c
           add-to-path: true
           link-to-sdk: true
-      - name: Install Android SDK and prepare temporary signing
+      - name: Install Android SDK and resolve dependencies
         shell: bash
         run: |
           set -euo pipefail
@@ -84,18 +75,40 @@ jobs:
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           echo "$(dirname "$sdkmanager")" >> "$GITHUB_PATH"
           "$sdkmanager" --sdk_root="$sdk_root" 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1'
-          keytool -genkeypair -noprompt -storetype JKS -keystore android/app/keystore.jks \
-            -alias temporary -storepass test-build-123 -keypass test-build-123 \
-            -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=ClashF1 Temporary Test'
-          printf '\nkeyAlias=temporary\nstorePassword=test-build-123\nkeyPassword=test-build-123\n' >> android/local.properties
-          # No upstream Firebase project credentials. Disable its build plugins for this test only.
-          sed -i '/id("com.google.gms.google-services")/d; /id("com.google.firebase.crashlytics")/d' android/app/build.gradle.kts
           rustup show
           flutter --version
           flutter pub get
+      - name: Check node filter
+        run: flutter test test/clashf1_profile_filter_test.dart
+      - name: Configure user signing
+        id: signing
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SERVICE_JSON: ${{ secrets.SERVICE_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE" ] || [ -z "$KEY_ALIAS" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::notice::Signing secrets not configured; APK build skipped. Configure KEYSTORE, KEY_ALIAS, STORE_PASSWORD and KEY_PASSWORD then run workflow again."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE" | base64 --decode > android/app/keystore.jks
+          printf '\nkeyAlias=%s\nstorePassword=%s\nkeyPassword=%s\n' "$KEY_ALIAS" "$STORE_PASSWORD" "$KEY_PASSWORD" >> android/local.properties
+          if [ -n "$SERVICE_JSON" ]; then
+            printf '%s' "$SERVICE_JSON" | base64 --decode > android/app/google-services.json
+          else
+            sed -i '/id("com.google.gms.google-services")/d; /id("com.google.firebase.crashlytics")/d' android/app/build.gradle.kts
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Build Android arm64 APK
+        if: steps.signing.outputs.ready == 'true'
         run: dart setup.dart android --env stable --arch arm64 -v
       - name: Verify APK
+        if: steps.signing.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -108,8 +121,9 @@ jobs:
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
           done
       - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.ready == 'true'
         with:
-          name: ClashF1-0.8.93-arm64-test
+          name: ClashF1-0.1-arm64
           path: test-apk/*.apk
           retention-days: 3
           if-no-files-found: error
