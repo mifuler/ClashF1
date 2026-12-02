@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_url.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -33,7 +34,7 @@ class AddProfileView extends StatelessWidget {
           if (value == null || value.isEmpty) {
             return appLocalizations.emptyTip('').trim();
           }
-          if (!value.isUrl) {
+          if (resolveSubscriptionUrl(value) == null) {
             return appLocalizations.urlTip('').trim();
           }
           return null;
@@ -79,7 +80,10 @@ class _URLFormDialogState extends State<URLFormDialog> {
 
   Future<void> _handleAddProfileFormURL() async {
     final url = _urlController.value.text;
-    if (url.isEmpty) return;
+    if (resolveSubscriptionUrl(url) == null) {
+      context.showNotifier(context.appLocalizations.profileUrlInvalidValidationDesc);
+      return;
+    }
     Navigator.of(context).pop<String>(url);
   }
 

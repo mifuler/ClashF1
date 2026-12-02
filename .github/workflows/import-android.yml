@@ -48,6 +48,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Configure Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          cache-cleanup: on-success
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24.0'
@@ -78,8 +83,8 @@ jobs:
           rustup show
           flutter --version
           flutter pub get
-      - name: Check node filter
-        run: flutter test test/clashf1_profile_filter_test.dart
+      - name: Check node filter and subscription URLs
+        run: flutter test test/clashf1_profile_filter_test.dart test/clashf1_subscription_url_test.dart
       - name: Configure user signing
         id: signing
         env:

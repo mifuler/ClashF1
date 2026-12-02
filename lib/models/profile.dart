@@ -4,6 +4,7 @@ import 'package:yaml/yaml.dart' as parser;
 import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_url.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -200,7 +201,14 @@ extension ProfileExtension on Profile {
   }
 
   Future<Profile> update() async {
-    final response = await request.getFileResponseForUrl(url);
+    final resolvedUrl = resolveSubscriptionUrl(url);
+    if (resolvedUrl == null) {
+      throw currentAppLocalizations.profileUrlInvalidValidationDesc;
+    }
+    final response = await request.getFileResponseForUrl(
+      resolvedUrl,
+      redactUrl: true,
+    );
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
     return copyWith(

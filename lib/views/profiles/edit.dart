@@ -1,5 +1,6 @@
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/subscription_url.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
@@ -101,7 +102,7 @@ class _EditProfileViewState extends State<EditProfileView> {
               if (value == null || value.isEmpty) {
                 return appLocalizations.profileUrlNullValidationDesc;
               }
-              if (!value.isUrl) {
+              if (resolveSubscriptionUrl(value) == null) {
                 return appLocalizations.profileUrlInvalidValidationDesc;
               }
               return null;

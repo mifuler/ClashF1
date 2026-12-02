@@ -31,13 +31,20 @@ class Request {
     );
   }
 
-  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
+  Future<Response<Uint8List>> getFileResponseForUrl(
+    String url, {
+    bool redactUrl = false,
+  }) async {
     try {
       return await _clashDio.get<Uint8List>(
         url,
         options: Options(responseType: ResponseType.bytes),
       );
     } catch (e) {
+      if (redactUrl) {
+        commonPrint.log('Subscription download failed');
+        throw currentAppLocalizations.networkException;
+      }
       commonPrint.log('getFileResponseForUrl error ${e.toString()}');
       if (e is DioException) {
         if (e.type == DioExceptionType.unknown) {
