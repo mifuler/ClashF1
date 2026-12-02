@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/views/profiles/preview.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,14 +25,6 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
     super.initState();
   }
 
-  Future<void> _handlePreview() async {
-    final profile = ref.read(profileProvider(widget.profileId));
-    if (profile == null) {
-      return;
-    }
-    BaseNavigator.push<String>(context, PreviewProfileView(profile: profile));
-  }
-
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
@@ -43,15 +32,6 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
       profileId: widget.profileId,
       child: CommonScaffold(
         title: appLocalizations.override,
-        actions: [
-          CommonMinFilledButtonTheme(
-            child: FilledButton(
-              onPressed: _handlePreview,
-              child: Text(appLocalizations.preview),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
         body: const CustomScrollView(slivers: [_Title(), _Content()]),
       ),
     );
